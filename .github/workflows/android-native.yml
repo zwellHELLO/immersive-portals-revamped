@@ -1,0 +1,42 @@
+name: Build ipa_rapier Android (arm64-v8a)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android-native:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK r27
+        run: sdkmanager "ndk;27.3.13750724"
+
+      - name: Setup Rust (nightly-2026-01-29)
+        run: |
+          rustup toolchain install nightly-2026-01-29 --profile minimal
+          rustup target add aarch64-linux-android --toolchain nightly-2026-01-29
+          cargo install cargo-ndk --locked
+
+      - name: Build ipa_rapier for Android arm64
+        working-directory: natives
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: |
+          cargo ndk -t arm64-v8a -o ../target/android build --release -p ipa_rapier --locked
+
+      - name: Show output
+        run: |
+          ls -la target/android/arm64-v8a/
+          file target/android/arm64-v8a/libipa_rapier.so || true
+
+      - name: Upload library
+        uses: actions/upload-artifact@v4
+        with:
+          name: libipa_rapier-android-arm64
+          path: target/android/arm64-v8a/libipa_rapier.so

@@ -10,14 +10,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install NDK r27
-        run: sdkmanager "ndk;27.3.13750724"
+        run: |
+          set -e
+          SDKMANAGER=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/cmdline-tools/*/bin/sdkmanager | head -1)
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "ndk;27.3.13750724"
+          ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Setup Rust (nightly-2026-01-29)
         run: |
+          set -e
           rustup toolchain install nightly-2026-01-29 --profile minimal
           rustup target add aarch64-linux-android --toolchain nightly-2026-01-29
           cargo install cargo-ndk --locked
@@ -25,9 +30,10 @@ jobs:
       - name: Build ipa_rapier for Android arm64
         working-directory: natives
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         run: |
+          set -e
+          echo "NDK=$ANDROID_NDK_HOME"
           cargo ndk -t arm64-v8a -o ../target/android build --release -p ipa_rapier --locked
 
       - name: Show output
